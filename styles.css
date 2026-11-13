@@ -2127,7 +2127,7 @@ summary:focus-visible {
 .schedule-page .fc .fc-day-today .fc-daygrid-day-number { display: grid; place-items: center; width: 2em; aspect-ratio: 1; flex: none; background: var(--yg-blue); color: var(--yg-surface); border-radius: 50%; margin: 4px; padding: 0; }
 .schedule-page .fc .schedule-example-day { background: color-mix(in srgb, var(--yg-success) 8%, transparent); border: 1px solid color-mix(in srgb, var(--yg-success) 30%, transparent); border-radius: var(--radius-sm); color: var(--yg-success); padding: 4px; font-weight: 600; }
 .schedule-page .fc .schedule-example-day .fc-event-main { color: var(--yg-success); }
-.schedule-sidebar { border: 1px solid var(--border-secondary); border-radius: var(--radius-lg); padding: var(--space-6); background: var(--yg-surface); }
+.schedule-sidebar { height: 0; min-height: 100%; box-sizing: border-box; overflow-y: auto; border: 1px solid var(--border-secondary); border-radius: var(--radius-lg); padding: var(--space-6); background: var(--yg-surface); }
 .schedule-sidebar h3 { margin: 0; font-size: var(--font-size-md); }
 .schedule-sidebar > p { margin: 8px 0 0; color: var(--yg-muted); font-size: var(--font-size-xs); }
 .schedule-available { margin-top: var(--space-6); }
@@ -2137,7 +2137,10 @@ summary:focus-visible {
 .schedule-available strong, .schedule-available li span { display: block; font-size: var(--font-size-xs); }
 .schedule-available strong { color: var(--yg-ink); font-weight: 600; }
 .schedule-empty { line-height: 1.6; }
-@media (max-width: 1023px) { .schedule-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) {
+  .schedule-layout { grid-template-columns: minmax(0, 1fr); }
+  .schedule-sidebar { height: auto; min-height: 0; max-height: 32rem; }
+}
 @media (max-width: 600px) {
   .schedule-toolbar { flex-wrap: nowrap; gap: 4px; padding: var(--space-3); }
   .schedule-toolbar h3 { flex: 1 1 auto; font-size: var(--font-size-sm); white-space: nowrap; }
