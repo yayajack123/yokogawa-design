@@ -329,13 +329,6 @@
     queryKeys.forEach(key => { if (form.elements[key]) form.elements[key].value = item[key] || ''; });
     const label = `Edit ${type === 'course' ? 'course' : 'category'}`;
     document.querySelector('[data-page-title]').textContent = label; document.title = `${label} · Yokogawa Admin`;
-    if (type === 'course') document.getElementById('existingFiles').textContent = [item.thumbnailName, item.pdfName].filter(Boolean).length ? `Selected files: ${new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format([item.thumbnailName, item.pdfName].filter(Boolean))}. File names are saved for this preview; uploads are not stored.` : 'No new files selected.';
-  }
-  if (item?.pdfUrl) {
-    const link = document.createElement('a');
-    link.className = 'link'; link.href = item.pdfUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = 'View source schedule PDF (opens in a new tab)';
-    document.getElementById('existingFiles').append(document.createElement('br'), link);
   }
   form.querySelectorAll('input,select,textarea').forEach(control => {
     if (control.name && document.getElementById(`${control.name}-error`)) control.setAttribute('aria-describedby', `${control.name}-help ${control.name}-error`);
@@ -351,6 +344,8 @@
   }));
   if (type === 'password') { form.elements.oldPassword.autocomplete = 'current-password'; form.elements.newPassword.minLength = 8; }
   if (type === 'course') {
+    form.elements.duration.value = form.elements.duration.value.replace(/\s*days?\s*$/i, '');
+    form.elements.fee.value = form.elements.fee.value.replace(/^Rp\s*/i, '');
     const nameInput = form.elements.name;
     const slugInput = form.elements.slug;
     const slugify = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -425,6 +420,86 @@
     const video = kind === 'media' && file.type === 'video/mp4' && file.size <= 20 * 1024 * 1024;
     return image || video || error(name, kind === 'media' ? 'Choose a JPG, PNG, or WebP image up to 2 MB, or an MP4 up to 20 MB.' : 'Choose a JPG, PNG, or WebP image up to 2 MB.');
   }
+  let mediaRemoveDialog;
+  function confirmMediaRemoval(kind, filename) {
+    if (!mediaRemoveDialog) {
+      mediaRemoveDialog = document.createElement('dialog');
+      mediaRemoveDialog.id = 'media-remove-dialog';
+      mediaRemoveDialog.className = 'media-remove-dialog';
+      mediaRemoveDialog.setAttribute('aria-labelledby', 'media-remove-title');
+      mediaRemoveDialog.setAttribute('aria-describedby', 'media-remove-description');
+      mediaRemoveDialog.innerHTML = '<form method="dialog" class="card"><div class="card__body"><h2 class="dialog__title" id="media-remove-title"></h2><p class="text-muted-foreground" id="media-remove-description"></p></div><div class="dialog__footer"><button type="submit" value="cancel" class="button button--ghost button--neutral" autofocus>Cancel</button><button type="submit" value="confirm" class="button button--danger" id="media-remove-confirm">Remove file</button></div></form>';
+      document.body.append(mediaRemoveDialog);
+    }
+    if (mediaRemoveDialog.open) return Promise.resolve(false);
+    const label = kind === 'pdf' ? 'PDF' : kind;
+    mediaRemoveDialog.querySelector('h2').textContent = `Remove ${label}?`;
+    mediaRemoveDialog.querySelector('p').textContent = `Remove “${filename || label}”? ${kind === 'icon' ? 'The default icon will be used. ' : ''}Save the form to keep this change.`;
+    mediaRemoveDialog.returnValue = '';
+    return new Promise(resolve => {
+      mediaRemoveDialog.addEventListener('close', () => resolve(mediaRemoveDialog.returnValue === 'confirm'), { once: true });
+      mediaRemoveDialog.showModal();
+    });
+  }
+  let imagePreviewDialog;
+  function openImagePreview(url, filename, trigger) {
+    if (!imagePreviewDialog) {
+      imagePreviewDialog = document.createElement('dialog');
+      imagePreviewDialog.id = 'media-preview-dialog';
+      imagePreviewDialog.className = 'media-preview-dialog';
+      imagePreviewDialog.setAttribute('aria-labelledby', 'media-preview-title');
+      imagePreviewDialog.innerHTML = '<div class="media-preview-dialog__header"><h2 id="media-preview-title" class="card__title"></h2><button type="button" class="button button--ghost button--neutral uploaded-media__action" aria-label="Close image preview" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div><img class="media-preview-dialog__image" alt="">';
+      document.body.append(imagePreviewDialog);
+      imagePreviewDialog.querySelector('button').addEventListener('click', () => imagePreviewDialog.close());
+      imagePreviewDialog.addEventListener('click', event => {
+        const bounds = imagePreviewDialog.getBoundingClientRect();
+        if (event.target === imagePreviewDialog && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) imagePreviewDialog.close();
+      });
+    }
+    imagePreviewDialog.querySelector('h2').textContent = filename;
+    const image = imagePreviewDialog.querySelector('img');
+    image.src = url; image.alt = filename;
+    imagePreviewDialog.addEventListener('close', () => { image.removeAttribute('src'); trigger.focus(); }, { once: true });
+    imagePreviewDialog.showModal();
+  }
+  function createUploadedMedia(kind, { image, name, remove, status } = {}) {
+    const label = kind === 'pdf' ? 'PDF' : kind;
+    const card = document.createElement('div');
+    card.id = `${kind}-uploaded`;
+    card.className = 'uploaded-media';
+    const visual = document.createElement('div');
+    visual.className = `uploaded-media__visual uploaded-media__visual--${kind}`;
+    if (image) visual.append(image);
+    else visual.innerHTML = '<img src="../asset/category-book.svg" width="32" height="32" alt="">';
+    const details = document.createElement('div');
+    details.className = 'uploaded-media__details';
+    name ||= document.createElement('span');
+    name.className = 'uploaded-media__name';
+    status ||= document.createElement('span');
+    status.className = 'field__description';
+    status.setAttribute('role', 'status');
+    details.append(name, status);
+    const actions = document.createElement('div');
+    actions.className = 'uploaded-media__actions';
+    const link = document.createElement(kind === 'thumbnail' ? 'button' : 'a');
+    link.className = 'button button--ghost button--neutral uploaded-media__action';
+    if (kind === 'thumbnail') { link.type = 'button'; link.setAttribute('aria-haspopup', 'dialog'); }
+    else { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    link.setAttribute('aria-label', kind === 'thumbnail' ? 'Preview thumbnail' : `View ${label} (opens in a new tab)`);
+    link.title = kind === 'thumbnail' ? 'Preview thumbnail' : `View ${label} (opens in a new tab)`;
+    link.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    remove ||= document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'button button--ghost button--neutral uploaded-media__action';
+    remove.setAttribute('aria-label', `Remove ${label}`); remove.title = `Remove ${label}`;
+    remove.innerHTML = deleteIcon;
+    remove.setAttribute('aria-haspopup', 'dialog');
+    remove.setAttribute('aria-controls', 'media-remove-dialog');
+    if (kind !== 'icon') actions.append(link);
+    actions.append(remove);
+    card.append(visual, details, actions);
+    return { card, name, status, link, remove };
+  }
   let iconValue = item?.iconData || '';
   let iconName = item?.iconName || '';
   let iconTask = Promise.resolve(true);
@@ -435,10 +510,14 @@
     const filename = document.getElementById('icon-filename');
     const remove = document.getElementById('icon-remove');
     const status = document.getElementById('icon-status');
+    const oldPreview = preview.parentElement;
+    const row = createUploadedMedia('icon', { image: preview, name: filename, remove });
+    oldPreview.replaceWith(row.card);
     const defaultIcon = type === 'course' ? '../asset/course-figma/94876.svg' : `../asset/${categoryIcons[item?.name] || 'category-settings.svg'}`;
     const renderIcon = () => {
       preview.src = iconValue || defaultIcon;
       filename.textContent = iconName || 'Default icon';
+      row.status.textContent = iconName ? (input.files.length ? 'Ready to save' : 'Uploaded') : '';
       remove.hidden = !iconValue;
     };
     renderIcon();
@@ -477,11 +556,65 @@
         reader.readAsDataURL(file);
       });
     });
-    remove.addEventListener('click', () => {
+    remove.addEventListener('click', async () => {
+      if (!(await confirmMediaRemoval('icon', iconName || input.files[0]?.name))) return;
       ++iconRevision; input.value = ''; iconValue = ''; iconName = ''; iconTask = Promise.resolve(true);
       document.getElementById('icon-error').textContent = ''; input.removeAttribute('aria-invalid');
       renderIcon(); status.textContent = 'Default icon restored. Save the form to keep this change.'; input.focus();
     });
+  }
+  const courseMedia = {};
+  if (type === 'course') {
+    document.getElementById('existingFiles').hidden = true;
+    for (const kind of ['thumbnail', 'pdf']) {
+      const input = form.elements[kind];
+      const savedUrl = item?.[`${kind}Data`] || item?.[`${kind}Url`] || '';
+      const state = courseMedia[kind] = {
+        url: savedUrl, name: item?.[`${kind}Name`] || (savedUrl ? decodeURIComponent(savedUrl.split('/').pop().split('?')[0]) : ''),
+        task: Promise.resolve(true), revision: 0, changed: false
+      };
+      const image = kind === 'thumbnail' ? document.createElement('img') : null;
+      if (image) { image.className = 'uploaded-media__thumbnail'; image.alt = 'Course thumbnail preview'; }
+      const { card, name, status, link, remove } = createUploadedMedia(kind, { image });
+      input.closest('.field').append(card);
+      if (kind === 'thumbnail') link.addEventListener('click', () => openImagePreview(state.url, state.name, link));
+      const render = () => {
+        card.hidden = !state.name;
+        name.textContent = state.name;
+        status.textContent = state.changed ? 'Ready to save' : state.url ? 'Uploaded' : 'Select the file again to preview';
+        link.hidden = !state.url;
+        if (kind === 'pdf') { if (state.url) link.href = state.url; else link.removeAttribute('href'); }
+        if (image) { image.hidden = !state.url; if (state.url) image.src = state.url; else image.removeAttribute('src'); }
+      };
+      render();
+      input.addEventListener('change', () => {
+        const file = input.files[0];
+        if (!file) return;
+        const revision = ++state.revision;
+        if (!validateFile(file, kind, kind === 'pdf' ? 'pdf' : 'image') || !file.size) {
+          state.task = Promise.resolve(false); return;
+        }
+        document.getElementById(`${kind}-error`).textContent = '';
+        input.removeAttribute('aria-invalid');
+        state.task = new Promise(resolve => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (revision === state.revision) { state.url = reader.result; state.name = file.name; state.changed = true; render(); }
+            resolve(true);
+          };
+          reader.onerror = () => { if (revision === state.revision) error(kind, 'This file could not be opened. Choose another file.'); resolve(false); };
+          reader.readAsDataURL(file);
+        });
+      });
+      remove.addEventListener('click', async () => {
+        if (!(await confirmMediaRemoval(kind, state.name))) return;
+        ++state.revision;
+        state.url = ''; state.name = ''; state.changed = true; state.task = Promise.resolve(true);
+        input.value = ''; input.removeAttribute('aria-invalid');
+        document.getElementById(`${kind}-error`).textContent = '';
+        render(); input.focus();
+      });
+    }
   }
   const safeUrl = value => { try { const parsed = new URL(value, location.origin); return ['https:', 'http:'].includes(parsed.protocol) && (/^https?:\/\//i.test(value) || value.startsWith('/') && !value.startsWith('//')); } catch (_) { return false; } };
   let objectUrl;
@@ -540,6 +673,10 @@
     const value = Object.fromEntries(queryKeys.filter(key => f.has(key)).map(key => [key, String(f.get(key)).trim()]));
     if (!value.name) return error('name', 'Enter a name.');
     if (type === 'course') {
+      value.duration = value.duration.replace(/\s*days?\s*$/i, '');
+      if (value.duration) value.duration += ' days';
+      value.fee = value.fee.replace(/^Rp\s*/i, '');
+      if (value.fee) value.fee = `Rp ${value.fee}`;
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.slug)) return error('slug', 'Use lowercase letters, numbers, and hyphens.');
       if (data.courses.some(row => row.slug === value.slug && row.id !== id)) return error('slug', 'This slug is already in use. Choose a unique slug.');
       if (!data.categories.some(cat => cat.id === value.category)) return error('category', 'Select an available category.');
@@ -556,15 +693,20 @@
         items: control.value.split(/\r?\n/).map(topic => topic.trim()).filter(Boolean)
       }));
       if (!validateFile(f.get('thumbnail'), 'thumbnail', 'image') || !validateFile(f.get('pdf'), 'pdf', 'pdf')) return;
-      value.thumbnailName = f.get('thumbnail')?.name || item?.thumbnailName || '';
-      value.pdfName = f.get('pdf')?.name || item?.pdfName || '';
+      for (const kind of ['thumbnail', 'pdf']) {
+        const media = courseMedia[kind];
+        if (!(await media.task)) return error(kind, 'Choose a valid file or remove the selection.');
+        value[`${kind}Name`] = media.name;
+        value[`${kind}Data`] = media.url.startsWith('data:') ? media.url : '';
+        value[`${kind}Url`] = media.url.startsWith('data:') ? '' : media.url;
+      }
     }
     value.iconData = iconValue; value.iconName = iconName;
     const previous = item ? { ...item } : null;
     if (item) Object.assign(item, value); else data[collection].push({ id: `${type}-${Date.now()}`, ...value });
     if (!save()) {
       if (item) Object.assign(item, previous); else data[collection].pop();
-      feedback('Unable to save this preview. Browser storage may be full or unavailable. Try a smaller icon or remove it, then save again.');
+      feedback('Unable to save this preview. Browser storage may be full or unavailable. Try smaller media files or remove a file, then save again.');
       return;
     }
     location.href = `${type === 'course' ? 'index' : 'categories'}.html?saved=1`;

@@ -75,3 +75,16 @@ Pada lebar ≤640px, perubahan kategori aktif saat scroll menggeser navigasi hor
 Tab kategori Courses disembunyikan tanpa animasi saat CTA mencapai batas bawah posisi sticky tab, pada semua ukuran layar. Ruang layout tetap dipertahankan dan navigasi dibuat inert; tab muncul kembali saat scroll ke atas melewati batas yang sama.
 
 Panel pencarian course mobile dan tablet hingga 1024 px memakai GSAP: masuk dari y 32px dan opacity 0 selama 280ms, keluar ke y 24px dan opacity 0 selama 180ms, power2.out. Tween sebelumnya dihentikan saat interaksi berubah. Escape, tombol tutup, dan pilihan course memakai alur tutup yang sama; dialog native mempertahankan focus trap hingga animasi selesai. Reduced motion, resize ke desktop, dan fallback tanpa GSAP langsung menyelesaikan state.
+
+## Konsep homepage Enertech
+
+Homepage konsep Bentone, Giersch, dan Nu-Way menggunakan transisi hover tombol dan baris produk selama 160 ms pada perangkat dengan pointer halus. Tombol memberi umpan balik tekan; reduced motion menonaktifkan transisi dan smooth scroll. Menu mobile menggunakan perilaku native `<details>` dan dapat ditutup dengan Escape.
+
+## Dialog preview thumbnail admin
+
+Dialog preview thumbnail admin masuk selama 220 ms dengan easing
+`cubic-bezier(0.23, 1, 0.32, 1)`, opacity 0 ke 1, dan scale 0.97 ke 1
+dari tengah. Backdrop melakukan fade bersamaan. Penutupan tetap langsung.
+Reduced motion dan browser tanpa dukungan `@starting-style` menampilkan
+dialog langsung tanpa animasi. Implementasi memakai transisi CSS pada
+`admin/assets/css/meridian/course-management.css`, tanpa library tambahan.

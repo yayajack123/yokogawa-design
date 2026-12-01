@@ -37,6 +37,11 @@ def field(name,label,kind='text',help='',required=False):
   elif kind=='password':extra='autocomplete="new-password"'
   elif kind=='number':extra='min="1"'
   control=f'<input class="input" type="{kind}" {attrs} {extra}>'
+ if name in ('duration','classSize','fee'):
+  unit={'duration':'days','classSize':'person','fee':'Rp'}[name]
+  accessible={'duration':'Duration in days','classSize':'Maximum class size in persons','fee':'Course fee in rupiah'}[name]
+  control=control.replace('class="input"',f'class="input" aria-label="{accessible}"')
+  control=f'<div class="unit-input"><span class="unit-input__prefix" aria-hidden="true">{unit}</span>{control}</div>'
  return f'<div class="field"><label class="field__label" for="{name}">{label}{" *" if required else ""}</label>{control}<p class="field__description" id="{name}-help">{help}</p><p class="field__description text-danger" id="{name}-error" data-error="{name}" role="alert"></p></div>'
 def card(title,body):return f'<section class="card"><div class="card__header"><h2 class="card__title">{title}</h2></div><div class="card__body">{body}</div></section>'
 def button(url,label):return f'<a class="button button--primary" href="{url}">{ICON["add"]}{label}</a>'
