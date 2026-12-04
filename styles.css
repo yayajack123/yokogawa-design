@@ -1634,8 +1634,7 @@ summary:focus-visible {
   inset: 0;
   width: 100%;
   height: 100%;
-  background: #111 url("asset/hero-photo.jpg") center / cover;
-  background-image: image-set(url("asset/optimized/v1/home-hero-poster-800.webp") type("image/webp"), url("asset/hero-photo.jpg") type("image/jpeg"));
+  background: #111 url("asset/hero-video-first-frame.webp") center / cover;
 }
 
 .hero-media::after {
